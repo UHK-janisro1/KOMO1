@@ -1,0 +1,19 @@
+<!doctype html><html lang="cs"><meta charset="utf-8"><title>Kontrola prohlížeče</title><h1>Kontrola aplikace v prohlížeči</h1><pre id="results">RUNNING</pre><iframe id="app" src="index.html" style="width:1400px;height:1000px"></iframe><script type="module">
+const frame=document.querySelector('#app'),out=document.querySelector('#results');let logs=[];
+const assert=(value,msg)=>{if(!value)throw Error(msg);logs.push('PASS '+msg);};
+const delay=()=>new Promise(r=>setTimeout(r,150));
+frame.onload=async()=>{try{
+ const w=frame.contentWindow,d=w.document;await delay();
+ const previous=w.localStorage.getItem('komo1-tv-prototype-v1');
+ if(previous&&JSON.parse(previous).length)throw Error('Test vyžaduje izolovaný prázdný profil.');
+ d.querySelector('#seed').click();await delay();assert(d.querySelectorAll('.record').length===3,'Zobrazení tří demo případů');
+ d.querySelector('#filter').value='overdue';d.querySelector('#filter').dispatchEvent(new Event('change'));assert(d.querySelectorAll('.record').length===1,'Filtr čekání po termínu');
+ d.querySelector('#filter').value='all';d.querySelector('#filter').dispatchEvent(new Event('change'));
+ const choose=(name)=>{const buttons=[...d.querySelectorAll('.record')];buttons.find(b=>b.textContent.includes(name)).click();};
+ const step=(action,note,role='hotline')=>{d.querySelector('#role').value=role;const select=d.querySelector('#action');select.value=action;select.dispatchEvent(new Event('change'));const field=d.querySelector('[name=note]');if(field)field.value=note||'Ukázkový záznam';d.querySelector('#actionForm').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));};
+ choose('DOHODA');step('close');assert(d.querySelector('#message').classList.contains('error'),'Uzavření neúplné dohody odmítnuto v UI');
+ choose('OPRAVA');step('pass','', 'opravar');step('agreeSending','Dohodnutý ukázkový termín');step('dispatch','', 'opravar');step('notify');step('close');assert(d.querySelector('.state').textContent==='Uzavřeno','Běžná oprava dokončena přes UI');
+ const saved=JSON.parse(w.localStorage.getItem('komo1-tv-prototype-v1'));assert(saved.some(c=>c.id==='TV-DEMO-OPRAVA'&&c.state==='CLOSED'),'Stav uložen do localStorage');
+ out.textContent=logs.join('\n')+'\nRESULT PASS';document.title='RESULT PASS';
+}catch(e){out.textContent=logs.join('\n')+'\nRESULT FAIL '+e.message;document.title='RESULT FAIL';}};
+</script></html>
