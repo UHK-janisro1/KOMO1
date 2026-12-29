@@ -8,7 +8,7 @@ import {
   actionsFor,
   ACTION_LABELS,
   ACTION_ROLES,
-} from './domain.mjs?v=4';
+} from './domain.mjs?v=5';
 
 const $ = s => document.querySelector(s);
 const KEY = 'komo1-tv-prototype-v2';

@@ -141,6 +141,13 @@ export function alertsFor(c, role, now = new Date().toISOString()) {
     if (c.state === 'MISMATCH') {
       alerts.push(`Upozornění dílny: nesoulad k vyřešení se zákazníkem (${c.mismatchNote}).`);
     }
+    if (c.state === 'SEND_AGREEMENT') {
+      alerts.push(
+        c.branch === 'REPAIR'
+          ? 'Oprava dokončena a funkčnost ověřena: domluv se zákazníkem odeslání televize.'
+          : 'Vrácení bez opravy: domluv se zákazníkem odeslání televize.',
+      );
+    }
     if (c.state === 'OTHER_AGREEMENT') {
       alerts.push('Upozornění dílny: televizi neopravíme a zvolená výměna není dostupná, nutno domluvit jiné řešení.');
     }
