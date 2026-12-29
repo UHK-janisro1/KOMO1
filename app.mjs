@@ -7,7 +7,8 @@ import {
   SOLUTION_LABELS,
   actionsFor,
   ACTION_LABELS,
-} from './domain.mjs?v=2';
+  ACTION_ROLES,
+} from './domain.mjs?v=4';
 
 const $ = s => document.querySelector(s);
 const KEY = 'komo1-tv-prototype-v2';
@@ -194,7 +195,7 @@ function render() {
     ${
       c.state !== 'CLOSED'
         ? `<form id="actionForm" class="actionform">
-            <label>Další krok<select id="action">${actionsFor(c).map(a => `<option value="${a}">${ACTION_LABELS[a]}</option>`).join('')}</select></label>
+            <label>Další krok<select id="action">${actionsFor(c).map(a => `<option value="${a}">${ACTION_LABELS[a]} (${ACTION_ROLES[a] === 'hotline' ? 'Hotline' : 'Opravář'})</option>`).join('')}</select></label>
             <div id="actionFields"></div>
             <button class="primary" type="submit">Provést krok</button>
             <p class="hint">Kroky hlídají oprávnění rolí (Hotline / Opravář). Fyzickou práci potvrzuje člověk.</p>

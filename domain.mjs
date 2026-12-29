@@ -464,3 +464,27 @@ export const ACTION_LABELS = {
   close: 'Vyřídit a uzavřít reklamaci',
   warehouse: 'Předat televizi na sklad',
 };
+
+export const ACTION_ROLES = Object.freeze({
+  accept: 'hotline',
+  reject: 'hotline',
+  requestMore: 'hotline',
+  edit: 'hotline',
+  resume: 'hotline',
+  schedule: 'hotline',
+  receive: 'opravar',
+  match: 'opravar',
+  fixSerial: 'opravar',
+  mismatch: 'opravar',
+  resolve: 'hotline',
+  diagnose: 'opravar',
+  repairChoice: 'opravar',
+  otherChoice: 'opravar',
+  repaired: 'opravar',
+  pass: 'opravar',
+  fail: 'opravar',
+  agreeSending: 'hotline',
+  agreeOther: 'hotline',
+  close: 'hotline',
+  warehouse: 'opravar',
+});
