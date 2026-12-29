@@ -7,7 +7,7 @@ import {
   SOLUTION_LABELS,
   actionsFor,
   ACTION_LABELS,
-} from './domain.mjs';
+} from './domain.mjs?v=2';
 
 const $ = s => document.querySelector(s);
 const KEY = 'komo1-tv-prototype-v2';
@@ -121,7 +121,7 @@ function render() {
       <dt>Kontakt</dt><dd>${escape(c.contact)}</dd>
       <dt>Sériové číslo</dt><dd>${escape(c.serial)}</dd>
       <dt>Závada</dt><dd>${escape(c.fault)}</dd>
-      <dt>Volba předem</dt><dd>${escape(SOLUTION_LABELS[c.preferredSolution])}${c.noPartsModel ? ' · model bez dílů' : ''}</dd>
+      <dt>Volba předem</dt><dd>${escape(SOLUTION_LABELS[c.preferredSolution] || 'Vrácení peněz')}${c.exchangeUnavailable ? ' · výměna nedostupná' : ''}</dd>
       <dt>Hlídání lhůty</dt><dd>${dueText}</dd>
       <dt>Diagnostika</dt><dd>${escape(c.diagnosis || 'Zatím nezapsaná')}</dd>
       <dt>Dohoda / výstup</dt><dd>${escape(c.agreement || c.shipping || c.rejection || 'Zatím neurčeno')}</dd>
@@ -179,7 +179,12 @@ function actionFields() {
     s += '<label>Lhůta svozu (nepovinné, výchozí +4 pracovní dny)<input name="due" type="datetime-local"></label>';
   }
   if (action === 'otherChoice') {
-    s += '<label class="check"><input name="noPartsModel" type="checkbox">U tohoto modelu nejsou náhradní díly (jen vrácení peněz)</label>';
+    const current = cases.find(x => x.id === selected);
+    if (current?.preferredSolution === 'EXCHANGE') {
+      s += '<label class="check"><input name="exchangeUnavailable" type="checkbox">Náhradní kus na výměnu není dostupný (nutná domluva na hotline)</label>';
+    } else {
+      s += '<p class="hint">Zákazník si předem vybral vrácení peněz – uzavření a předání na sklad poběží souběžně.</p>';
+    }
   }
   if (action === 'resolve') {
     s += '<label>Výsledek domluvy<select name="choice"><option value="continue">Pokračovat v diagnostice</option><option value="return">Vrátit bez opravy</option><option value="other">Jiné řešení</option></select></label>';
@@ -201,8 +206,8 @@ function perform(e) {
   try {
     const fd = new FormData(e.target);
     const payload = Object.fromEntries(fd);
-    if (e.target.elements.noPartsModel) {
-      payload.noPartsModel = e.target.elements.noPartsModel.checked;
+    if (e.target.elements.exchangeUnavailable) {
+      payload.exchangeUnavailable = e.target.elements.exchangeUnavailable.checked;
     }
     if (payload.due) {
       payload.due = new Date(payload.due).toISOString();
@@ -227,7 +232,6 @@ function openForm(c = null) {
     for (const k of ['contact', 'model', 'serial', 'fault', 'preferredSolution']) {
       $('#caseForm').elements[k].value = c[k];
     }
-    $('#caseForm').elements.noPartsModel.checked = Boolean(c.noPartsModel);
     $('#caseForm').elements.documentConfirmed.checked = c.documentConfirmed;
   }
   $('#dialog').showModal();
@@ -245,7 +249,6 @@ $('#caseForm').onsubmit = e => {
     if ($('#role').value !== 'hotline') throw Error('Založení a úpravu provádí Hotline.');
     const input = Object.fromEntries(new FormData(e.target));
     input.documentConfirmed = e.target.elements.documentConfirmed.checked;
-    input.noPartsModel = e.target.elements.noPartsModel.checked;
     const c = editing
       ? transition(cases.find(x => x.id === editing), 'edit', input, 'hotline')
       : createCase(input);
@@ -268,6 +271,7 @@ function demoCase(id, extra = {}) {
       model: 'Demo TV ' + id,
       serial: 'SN-' + id,
       fault: 'Modelový popis závady.',
+      preferredSolution: 'REFUND',
       documentConfirmed: true,
       ...extra,
     },

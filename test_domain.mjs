@@ -16,6 +16,7 @@ const input = {
   model: 'Demo TV 55',
   serial: 'SN-1001',
   fault: 'Nejde obraz',
+  preferredSolution: 'REFUND',
   documentConfirmed: true,
 };
 const now = '2026-10-20T08:00:00.000Z';
@@ -90,7 +91,7 @@ test('Problém 2 (T02a): čekání na doplnění podkladů po termínu upozorní
   assert.equal(c.waiting, null);
 });
 
-test('Problém 3 (T03 + Paralelizace): předem vybrané řešení nebo model bez dílů běží souběžně bez A16', () => {
+test('Problém 3 (T03 + Paralelizace): předem vybrané vrácení peněz nebo dostupná výměna běží souběžně bez A16', () => {
   let c = assessed({ preferredSolution: 'REFUND' });
   c = go(c, 'otherChoice', {}, 'opravar');
   assert.equal(c.state, 'OTHER_PARALLEL');
@@ -103,9 +104,9 @@ test('Problém 3 (T03 + Paralelizace): předem vybrané řešení nebo model bez
   c = go(c, 'close');
   assert.equal(c.state, 'CLOSED');
 
-  // Stejně funguje i model bez náhradních dílů v opačném pořadí (nejdřív hotline, pak sklad)
-  let c2 = assessed({ noPartsModel: true });
-  c2 = go(c2, 'otherChoice', {}, 'opravar');
+  // Stejně funguje i dostupná výměna za jiný kus v opačném pořadí (nejdřív hotline, pak sklad)
+  let c2 = assessed({ preferredSolution: 'EXCHANGE' });
+  c2 = go(c2, 'otherChoice', { exchangeUnavailable: false }, 'opravar');
   assert.equal(c2.state, 'OTHER_PARALLEL');
   c2 = go(c2, 'close');
   assert.equal(c2.state, 'OTHER_PARALLEL');
@@ -113,13 +114,13 @@ test('Problém 3 (T03 + Paralelizace): předem vybrané řešení nebo model bez
   assert.equal(c2.state, 'CLOSED');
 });
 
-test('Problém 3 (sporný případ): bez volby předem jde přes domluvu a pokyn na sklad až po uzavření', () => {
-  let c = assessed({ preferredSolution: 'ASK_CUSTOMER' });
-  c = go(c, 'otherChoice', {}, 'opravar');
+test('Problém 3 (sporný případ): nedostupná výměna jde přes domluvu na hotline a pokyn na sklad až po uzavření', () => {
+  let c = assessed({ preferredSolution: 'EXCHANGE' });
+  c = go(c, 'otherChoice', { exchangeUnavailable: true }, 'opravar');
   assert.equal(c.state, 'OTHER_AGREEMENT');
   assert.throws(() => go(c, 'warehouse', {}, 'opravar'), RuleError);
 
-  c = go(c, 'agreeOther', { note: 'Domluveno vrácení peněz' });
+  c = go(c, 'agreeOther', { note: 'Domluveno vrácení peněz místo výměny' });
   assert.equal(c.state, 'READY_CLOSE');
   c = go(c, 'close');
   assert.equal(c.state, 'WAIT_WAREHOUSE');

@@ -20,8 +20,7 @@ export const LABELS = Object.freeze({
 });
 
 export const SOLUTION_LABELS = Object.freeze({
-  ASK_CUSTOMER: 'Domluvit později',
-  REFUND: 'Vrácení peněz předem',
+  REFUND: 'Vrácení peněz',
   EXCHANGE: 'Výměna za jiný kus',
 });
 
@@ -67,19 +66,18 @@ export function validateInput(input) {
   for (const key of ['contact', 'model', 'serial', 'fault']) {
     if (input[key].trim().length > 2000) fail('Zadaný text je příliš dlouhý.');
   }
-  const sol = input.preferredSolution || 'ASK_CUSTOMER';
-  if (!SOLUTION_LABELS[sol]) fail('Neplatná volba řešení předem.');
+  const sol = input.preferredSolution || 'REFUND';
+  if (!SOLUTION_LABELS[sol]) fail('Vyber předběžnou volbu řešení (vrácení peněz nebo výměna).');
 }
 
 export function isPredefinedOther(c) {
-  return c.preferredSolution !== 'ASK_CUSTOMER' || c.noPartsModel === true;
+  return c.exchangeUnavailable !== true;
 }
 
 export function createCase(input, { id = globalThis.crypto.randomUUID(), now = new Date().toISOString() } = {}) {
   validateInput(input);
   now = iso(now);
-  const preferredSolution = input.preferredSolution || 'ASK_CUSTOMER';
-  const noPartsModel = Boolean(input.noPartsModel);
+  const preferredSolution = input.preferredSolution || 'REFUND';
   return {
     id: 'TV-' + id,
     contact: input.contact.trim(),
@@ -88,7 +86,7 @@ export function createCase(input, { id = globalThis.crypto.randomUUID(), now = n
     fault: input.fault.trim(),
     documentConfirmed: true,
     preferredSolution,
-    noPartsModel,
+    exchangeUnavailable: false,
     state: 'REVIEW',
     branch: null,
     created: now,
@@ -111,7 +109,7 @@ export function createCase(input, { id = globalThis.crypto.randomUUID(), now = n
         at: now,
         role: 'hotline',
         action: 'create',
-        note: `Založena reklamace (${SOLUTION_LABELS[preferredSolution]}${noPartsModel ? ', model bez dílů' : ''})`,
+        note: `Založena reklamace (${SOLUTION_LABELS[preferredSolution]})`,
         state: 'REVIEW',
       },
     ],
@@ -144,10 +142,10 @@ export function alertsFor(c, role, now = new Date().toISOString()) {
       alerts.push(`Upozornění dílny: nesoulad k vyřešení se zákazníkem (${c.mismatchNote}).`);
     }
     if (c.state === 'OTHER_AGREEMENT') {
-      alerts.push('Upozornění dílny: televizi neopravíme, nutno domluvit jiné řešení (T03).');
+      alerts.push('Upozornění dílny: televizi neopravíme a zvolená výměna není dostupná, nutno domluvit jiné řešení.');
     }
     if (c.state === 'OTHER_PARALLEL' && !c.flags.hotlineClosed) {
-      const reason = c.noPartsModel ? 'model bez náhradních dílů' : SOLUTION_LABELS[c.preferredSolution];
+      const reason = SOLUTION_LABELS[c.preferredSolution] || 'vrácení peněz';
       alerts.push(`Řešení jasné předem (${reason}): vyřiď a uzavři reklamaci souběžně.`);
     }
   }
@@ -200,7 +198,6 @@ export function transition(original, action, payload = {}, role = 'hotline', now
       validateInput(payload);
       for (const key of ['contact', 'model', 'serial', 'fault']) c[key] = payload[key].trim();
       c.preferredSolution = payload.preferredSolution || c.preferredSolution;
-      c.noPartsModel = Boolean(payload.noPartsModel);
       note = 'Úprava vstupních údajů';
       break;
     }
@@ -290,7 +287,12 @@ export function transition(original, action, payload = {}, role = 'hotline', now
         c.state = 'SEND_AGREEMENT';
       } else if (payload.choice === 'other') {
         c.branch = 'OTHER';
-        c.state = isPredefinedOther(c) ? 'OTHER_PARALLEL' : 'OTHER_AGREEMENT';
+        if (isPredefinedOther(c)) {
+          c.state = 'OTHER_PARALLEL';
+          c.agreement = note;
+        } else {
+          c.state = 'OTHER_AGREEMENT';
+        }
       } else {
         fail('Vyber výsledek řešení nesouladu.');
       }
@@ -316,16 +318,14 @@ export function transition(original, action, payload = {}, role = 'hotline', now
       requireState(c, 'ASSESSMENT');
       requireRole(role, 'opravar');
       c.branch = 'OTHER';
-      if (payload.noPartsModel) c.noPartsModel = true;
+      c.exchangeUnavailable = c.preferredSolution === 'EXCHANGE' && Boolean(payload.exchangeUnavailable);
       if (isPredefinedOther(c)) {
         c.state = 'OTHER_PARALLEL';
-        c.agreement = c.noPartsModel
-          ? 'Model bez náhradních dílů - automaticky vrácení peněz'
-          : `Řešení vybrané předem: ${SOLUTION_LABELS[c.preferredSolution]}`;
+        c.agreement = `Řešení vybrané předem: ${SOLUTION_LABELS[c.preferredSolution]}`;
         note = `Neopravitelné (${c.agreement}) - souběžně uzavření i sklad`;
       } else {
         c.state = 'OTHER_AGREEMENT';
-        note = 'Neopravitelné - upozorněna hotline k domluvě jiného řešení';
+        note = 'Neopravitelné, náhradní kus na výměnu není dostupný - upozorněna hotline k domluvě jiného řešení';
       }
       break;
     }
