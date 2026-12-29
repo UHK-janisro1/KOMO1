@@ -20,6 +20,58 @@ const escape = s =>
   String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const date = s => (s ? new Date(s).toLocaleString('cs-CZ') : '—');
 
+function milestones(c) {
+  const did = (...acts) => c.history.some(e => acts.includes(e.action));
+  const rejected = c.branch === 'REJECTED';
+  const noRepair = rejected || c.branch === 'RETURN' || c.branch === 'OTHER';
+  const noDiag = rejected || c.branch === 'RETURN';
+
+  return [
+    {
+      label: rejected ? 'Reklamace zamítnuta před svozem' : 'Schválení a objednání svozu',
+      role: 'Hotline',
+      status: rejected ? 'warn' : did('schedule') ? 'done' : c.state === 'WAITING' ? 'warn' : 'pending',
+    },
+    {
+      label: did('fixSerial')
+        ? 'Převzetí TV a oprava překlepu S/N'
+        : did('mismatch')
+          ? c.state === 'MISMATCH'
+            ? 'Převzetí TV – řeší se nesoulad'
+            : 'Převzetí TV a vyřešení nesouladu'
+          : 'Převzetí a kontrola shody TV',
+      role: 'Opravář',
+      status: rejected
+        ? 'na'
+        : did('match', 'fixSerial') || (did('mismatch') && did('resolve'))
+          ? 'done'
+          : c.state === 'MISMATCH' || did('receive')
+            ? 'warn'
+            : 'pending',
+    },
+    {
+      label: 'Zjištění závady a posouzení',
+      role: 'Opravář',
+      status: noDiag ? 'na' : did('diagnose') ? 'done' : 'pending',
+    },
+    {
+      label: 'Oprava a kontrola funkčnosti úspěšná',
+      role: 'Opravář',
+      status: noRepair ? 'na' : c.flags.functionOK ? 'done' : did('fail') ? 'warn' : 'pending',
+    },
+    {
+      label: 'Reklamace uzavřena na hotline',
+      role: 'Hotline',
+      status: c.flags.hotlineClosed ? 'done' : 'pending',
+    },
+    {
+      label: 'Televize předána na sklad',
+      role: 'Opravář',
+      status: rejected ? 'na' : c.flags.warehouse ? 'done' : 'pending',
+    },
+  ];
+}
+
 function show(message, error = false) {
   $('#message').textContent = message;
   $('#message').className = error ? 'error' : '';
@@ -127,10 +179,17 @@ function render() {
       <dt>Dohoda / výstup</dt><dd>${escape(c.agreement || c.shipping || c.rejection || 'Zatím neurčeno')}</dd>
       <dt>Vytvořeno</dt><dd>${date(c.created)}</dd>
     </dl>
+    <h3>Průběh procesu</h3>
     <ul class="flags">
-      <li>${c.flags.functionOK ? '✓' : '○'} Kontrola funkčnosti úspěšná</li>
-      <li>${c.flags.hotlineClosed ? '✓' : '○'} Reklamace uzavřena na hotline</li>
-      <li>${c.flags.warehouse ? '✓' : '○'} Televize předána na sklad</li>
+      ${milestones(c)
+        .map(
+          m => `<li class="step ${m.status}">
+            <span class="mark">${m.status === 'done' ? '✓' : m.status === 'warn' ? '!' : m.status === 'na' ? '—' : '○'}</span>
+            <span class="steptext">${escape(m.label)}</span>
+            <span class="roletag ${m.role === 'Hotline' ? 'hotline' : 'opravar'}">${m.role}</span>
+          </li>`,
+        )
+        .join('')}
     </ul>
     ${
       c.state !== 'CLOSED'
